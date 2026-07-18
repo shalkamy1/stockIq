@@ -137,6 +137,10 @@ export function StockLanding() {
             <a href="#lifecycle" className="hover:text-white">Lifecycle</a>
             <a href="#features" className="hover:text-white">Signals</a>
             <Link href="/compare" className="hover:text-white">Compare</Link>
+            <Link href="/dashboard" className="hover:text-white flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live Feed
+            </Link>
             <Link href="/analysis/AAPL" className="hover:text-white">Dashboard</Link>
           </nav>
           <Link href="/compare" className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-cyan-300/70">Explore tools</Link>
