@@ -225,25 +225,69 @@ export function LiveDashboard() {
   }, []);
 
   // WebSocket connection
+  const retryCount = useRef(0);
+  const MAX_RETRIES = 10;
+
+  /** Derive the WebSocket URL from environment variables.
+   *  Priority:
+   *   1. NEXT_PUBLIC_WS_URL  (explicit override, e.g. wss://my-backend.fly.dev/api/ws)
+   *   2. NEXT_PUBLIC_API_BASE_URL  → replace http(s) with ws(s) and append /api/ws
+   *   3. Same-origin /ws  (only works when the Next.js proxy rewrite is active, i.e. local dev)
+   */
+  function resolveWsUrl(): string {
+    const explicit = process.env.NEXT_PUBLIC_WS_URL;
+    if (explicit) return explicit;
+
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (apiBase) {
+      return apiBase
+        .replace(/^https:\/\//, "wss://")
+        .replace(/^http:\/\//, "ws://")
+        .replace(/\/$/, "") + "/api/ws";
+    }
+
+    // Local dev fallback — uses Next.js proxy rewrite
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${proto}//${window.location.host}/ws`;
+  }
+
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
-    setStatus("connecting");
+    if (retryCount.current >= MAX_RETRIES) {
+      setStatus("error");
+      toast(`Could not reach the backend after ${MAX_RETRIES} attempts. Is it running?`, "error");
+      return;
+    }
 
-    // Use the proxied /ws endpoint so CORS is never an issue
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl  = `${proto}//${window.location.host}/ws`;
-    const ws     = new WebSocket(wsUrl);
+    setStatus("connecting");
+    let wsUrl: string;
+    try {
+      wsUrl = resolveWsUrl();
+    } catch {
+      setStatus("error");
+      return;
+    }
+
+    const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
     ws.onopen = () => {
+      retryCount.current = 0;
       setStatus("connected");
       toast("Connected to live feed.", "success");
     };
 
     ws.onclose = () => {
       setStatus("disconnected");
-      toast("Connection lost — retrying in 5 s…", "error");
-      reconnectRef.current = setTimeout(connect, 5000);
+      retryCount.current += 1;
+      if (retryCount.current < MAX_RETRIES) {
+        const delay = Math.min(30_000, 2_000 * Math.pow(2, retryCount.current - 1)); // exponential backoff
+        toast(`Connection lost — retrying in ${Math.round(delay / 1000)} s… (${retryCount.current}/${MAX_RETRIES})`, "error");
+        reconnectRef.current = setTimeout(connect, delay);
+      } else {
+        toast(`Backend unreachable after ${MAX_RETRIES} attempts. Check that the server is running.`, "error");
+        setStatus("error");
+      }
     };
 
     ws.onerror = () => setStatus("error");
