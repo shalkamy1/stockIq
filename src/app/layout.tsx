@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AppShell } from "@/shared/components/app-shell";
 import { ThemeProvider } from "@/shared/components/theme-provider";
+import { AuthProvider } from "@/shared/context/AuthContext";
+import { AuthModal } from "@/shared/components/AuthModal";
 
 export const metadata: Metadata = {
-  title: "AI Stock Market Intelligence",
-  description: "Professional dashboard for AI-powered equity analysis, sentiment, and manipulation-risk detection."
+  title: "StockIQ — AI-Powered Stock Intelligence",
+  description: "StockIQ: Professional dashboard for AI-powered equity analysis, sentiment, and manipulation-risk detection."
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,13 +18,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex-Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
       <body>
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+            <AuthModal />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -19,7 +19,7 @@ export function SearchPanel() {
   }, []);
 
   async function analyze(nextTicker = ticker) {
-    const normalized = nextTicker.trim().toUpperCase();
+    const normalized = nextTicker.trim();
     if (!normalized) {
       setError("Enter a ticker symbol to begin analysis.");
       return;
@@ -60,11 +60,11 @@ export function SearchPanel() {
 
         <section className="flex items-center">
           <form onSubmit={onSubmit} className="w-full rounded-card border border-white/10 bg-white/[0.045] p-5">
-            <label htmlFor="ticker" className="text-sm text-slate-300">Ticker symbol</label>
+            <label htmlFor="ticker" className="text-sm text-slate-300">Ticker symbol or Company Name (English / Arabic)</label>
             <div className="mt-3 flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-                <input id="ticker" value={ticker} onChange={(event) => setTicker(event.target.value.toUpperCase())} placeholder="AAPL" className="h-12 w-full rounded-card border border-white/10 bg-black pl-10 pr-3 font-mono text-white outline-none transition focus:border-blue-400" />
+                <input id="ticker" value={ticker} onChange={(event) => setTicker(event.target.value)} placeholder="e.g. AAPL, المصرية للاتصالات..." className="h-12 w-full rounded-card border border-white/10 bg-black pl-10 pr-3 text-white outline-none transition focus:border-blue-400" />
               </div>
               <button type="submit" disabled={loading} className="inline-flex h-12 items-center gap-2 rounded-card bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
                 {loading ? <Loader2 className="animate-spin" size={18} /> : <ArrowRight size={18} />}

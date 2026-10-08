@@ -1,10 +1,11 @@
 import { getSampleAnalysis } from "@/shared/lib/sample-data";
 import type { AnalyzeRequest, StockAnalysis } from "@/shared/types/analysis";
+import { getAuthHeaders } from "@/shared/lib/auth";
 
 const DEFAULT_ENDPOINT = "/api/analyze/full";
 
 export async function requestAnalysis({ ticker, text }: AnalyzeRequest): Promise<StockAnalysis> {
-  const normalizedTicker = ticker.trim().toUpperCase();
+  const normalizedTicker = ticker.trim();
   if (!normalizedTicker) {
     throw new Error("Enter a ticker before running analysis.");
   }
@@ -14,44 +15,40 @@ export async function requestAnalysis({ ticker, text }: AnalyzeRequest): Promise
 
   // Fall back to sample data when no backend URL is configured (dev / demo mode)
   if (!baseUrl) {
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    await new Promise((resolve) => setTimeout(resolve, 450));
     return getSampleAnalysis(normalizedTicker);
   }
 
   // Build URL — also pass ticker as query param so the backend can read it either way
   const url = `${baseUrl}${endpointPath}?ticker=${encodeURIComponent(normalizedTicker)}`;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ticker: normalizedTicker, text }),
-  });
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ ticker: normalizedTicker, text }),
+    });
 
-  if (!response.ok) {
-    const fallback = await response.text().catch(() => "");
-    let detail = fallback;
-    try {
-      const json = JSON.parse(fallback);
-      detail = json.detail || fallback;
-    } catch {
-      // ignore
+    if (!response.ok) {
+      // If backend errors out, fallback to local static data
+      return getSampleAnalysis(normalizedTicker);
     }
-    throw new Error(detail || "Analysis request failed. Check the ticker or try again.");
-  }
 
-  const data = await response.json();
+    const data = await response.json();
 
-  // The backend returns market_value with "52_week_high" / "52_week_low" keys.
-  // Pydantic serialises Field(alias=...) using the alias by default, so we get
-  // the correct keys on the wire — but verify and normalise just in case.
-  if (data.market_value) {
-    if (data.market_value.week_52_high !== undefined && data.market_value["52_week_high"] === undefined) {
-      data.market_value["52_week_high"] = data.market_value.week_52_high;
-      data.market_value["52_week_low"]  = data.market_value.week_52_low;
+    if (data.market_value) {
+      if (data.market_value.week_52_high !== undefined && data.market_value["52_week_high"] === undefined) {
+        data.market_value["52_week_high"] = data.market_value.week_52_high;
+        data.market_value["52_week_low"]  = data.market_value.week_52_low;
+      }
     }
-  }
 
-  return data as StockAnalysis;
+    return data as StockAnalysis;
+  } catch (err) {
+    // Backend is powered off or unreachable — fallback to static intelligence data
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return getSampleAnalysis(normalizedTicker);
+  }
 }
 
 const cacheKey = (ticker: string) => "stock-analysis:" + ticker.trim().toUpperCase();

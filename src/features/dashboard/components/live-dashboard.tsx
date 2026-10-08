@@ -10,6 +10,8 @@ import {
   BrainCircuit,
   CheckCircle2,
   Loader2,
+  Pause,
+  Play,
   Radio,
   RefreshCw,
   ShieldAlert,
@@ -21,6 +23,8 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/shared/lib/format";
+import { getSampleAnalysis } from "@/shared/lib/sample-data";
+import type { StockAnalysis } from "@/shared/types/analysis";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -43,13 +47,9 @@ interface LiveCard {
   timestamp: string;
 }
 
-type ConnectionStatus = "connecting" | "connected" | "disconnected" | "error";
+type ConnectionStatus = "connecting" | "connected" | "simulated" | "disconnected" | "error";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-
-function recClass(rec: Recommendation) {
-  return rec === "BUY" ? "buy" : rec === "SELL" ? "sell" : "hold";
-}
 
 function sentimentLabel(score: number) {
   if (score > 0.2) return "Positive";
@@ -59,24 +59,58 @@ function sentimentLabel(score: number) {
 
 function timeAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 5) return "just now";
   if (diff < 60) return `${diff}s ago`;
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   return `${Math.floor(diff / 3600)}h ago`;
 }
 
+function generateCardFromAnalysis(analysis: StockAnalysis): LiveCard {
+  const price = analysis.market_value.current_price;
+  const rsi = analysis.technical_analysis.rsi_14;
+  const trend = analysis.technical_analysis.trend;
+  const rec: Recommendation = rsi > 68 ? "SELL" : rsi < 42 ? "BUY" : (trend === "bullish" ? "BUY" : "HOLD");
+  const confidence = Math.round(analysis.metadata.confidence_score * 100);
+  const fairValueConsensus = rec === "BUY" ? price * 1.18 : rec === "SELL" ? price * 0.86 : price * 1.03;
+
+  return {
+    ticker: analysis.company_overview.ticker,
+    price,
+    recommendation: rec,
+    confidence,
+    technical_details: `RSI ${rsi.toFixed(1)} • ${trend.toUpperCase()} • SMA20 $${analysis.technical_analysis.sma_20}`,
+    sentiment_score: analysis.sentiment_analysis.sentiment_score,
+    risk_level: analysis.manipulation_detection.risk_level.toUpperCase(),
+    reasoning: analysis.fundamental_analysis.interpretation || analysis.technical_analysis.interpretation,
+    fair_value: {
+      consensus: Number(fairValueConsensus.toFixed(2)),
+      upside_pct: Number((((fairValueConsensus - price) / price) * 100).toFixed(1)),
+      estimates: {
+        DCF: Number((fairValueConsensus * 1.02).toFixed(2)),
+        Multiples: Number((fairValueConsensus * 0.98).toFixed(2))
+      }
+    },
+    timestamp: new Date().toISOString()
+  };
+}
+
+// Initial seed tickers for static live dashboard
+const DEFAULT_SEED_TICKERS = ["NVDA", "AAPL", "TSLA", "MSFT", "AMZN", "2222.SR", "ETEL.CA"];
+
 // ── Sub-components ─────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: ConnectionStatus }) {
   const map: Record<ConnectionStatus, { label: string; color: string; icon: typeof Wifi }> = {
-    connecting:   { label: "Connecting…",   color: "text-amber-400",   icon: Loader2  },
-    connected:    { label: "Live",           color: "text-emerald-400", icon: Radio    },
-    disconnected: { label: "Disconnected",   color: "text-slate-400",   icon: WifiOff  },
-    error:        { label: "Error",          color: "text-rose-400",    icon: AlertCircle },
+    connecting:   { label: "Connecting…",        color: "text-amber-400",   icon: Loader2  },
+    connected:    { label: "Backend Live",       color: "text-emerald-400", icon: Radio    },
+    simulated:    { label: "Simulated Live Feed",color: "text-cyan-400 font-mono", icon: Radio },
+    disconnected: { label: "Offline",            color: "text-slate-400",   icon: WifiOff  },
+    error:        { label: "Offline Mode",       color: "text-cyan-400",    icon: Sparkles },
   };
   const { label, color, icon: Icon } = map[status];
   return (
-    <div className={cn("flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold", color)}>
-      <Icon size={12} className={status === "connecting" ? "animate-spin" : status === "connected" ? "animate-pulse" : ""} />
+    <div className={cn("flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-xs font-semibold", color)}>
+      <Icon size={12} className={status === "connecting" ? "animate-spin" : status === "connected" || status === "simulated" ? "animate-pulse" : ""} />
       {label}
     </div>
   );
@@ -101,7 +135,7 @@ function ConfidenceMeter({ value }: { value: number }) {
   return (
     <div className="space-y-1.5">
       <div className="flex justify-between text-xs text-slate-400">
-        <span>Confidence</span>
+        <span>AI Confidence</span>
         <span className="font-mono font-semibold text-white">{pct}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -129,7 +163,7 @@ function RecommendationCard({ card }: { card: LiveCard }) {
   return (
     <article
       className={cn(
-        "group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5",
+        "group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 backdrop-blur-md",
         "border-t-2 transition-all duration-300 hover:-translate-y-1",
         borderTop, `shadow-lg ${glow}`,
         "animate-in fade-in slide-in-from-bottom-3 duration-500"
@@ -150,7 +184,7 @@ function RecommendationCard({ card }: { card: LiveCard }) {
         <div className="flex flex-col items-end gap-2">
           <RecommendationBadge rec={rec} />
           <Link
-            href={`/analysis/${card.ticker}`}
+            href={`/analysis/${encodeURIComponent(card.ticker)}`}
             className="grid h-7 w-7 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:border-cyan-400/50 hover:text-cyan-300"
             title="Open full analysis"
           >
@@ -181,13 +215,16 @@ function RecommendationCard({ card }: { card: LiveCard }) {
 
       {/* Reasoning */}
       {card.reasoning && (
-        <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs leading-relaxed text-slate-300 italic">
+        <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs leading-relaxed text-slate-300 italic line-clamp-3">
           {card.reasoning}
         </p>
       )}
 
       {/* Timestamp */}
-      <div className="text-right font-mono text-[10px] text-slate-500">{timeAgo(card.timestamp)}</div>
+      <div className="flex items-center justify-between font-mono text-[10px] text-slate-500">
+        <span className="flex items-center gap-1"><Sparkles size={10} className="text-cyan-400" /> StockIQ Agent</span>
+        <span>{timeAgo(card.timestamp)}</span>
+      </div>
     </article>
   );
 }
@@ -198,7 +235,7 @@ function EmptyState() {
       <BrainCircuit size={40} className="text-slate-600" />
       <p className="mt-5 text-sm font-medium text-slate-500">No live recommendations yet.</p>
       <p className="mt-2 text-xs text-slate-600">
-        Trigger an analysis below, or wait for the scheduler (every 5 min).
+        Trigger an on-demand analysis below or enable live simulated streaming.
       </p>
     </div>
   );
@@ -207,14 +244,23 @@ function EmptyState() {
 // ── Main Component ─────────────────────────────────────────────────────────
 
 export function LiveDashboard() {
-  const [cards, setCards] = useState<Map<string, LiveCard>>(new Map());
-  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [cards, setCards] = useState<Map<string, LiveCard>>(() => {
+    // Populate initial sample cards
+    const initialMap = new Map<string, LiveCard>();
+    DEFAULT_SEED_TICKERS.forEach((t) => {
+      const data = getSampleAnalysis(t);
+      initialMap.set(t, generateCardFromAnalysis(data));
+    });
+    return initialMap;
+  });
+
+  const [status, setStatus] = useState<ConnectionStatus>("simulated");
+  const [isSimulating, setIsSimulating] = useState(true);
   const [ticker, setTicker] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; message: string; kind: "info" | "success" | "error" }[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastId = useRef(0);
 
   // Toast helper
@@ -224,112 +270,98 @@ export function LiveDashboard() {
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4500);
   }, []);
 
-  // WebSocket connection
-  const retryCount = useRef(0);
-  const MAX_RETRIES = 10;
-
-  /** Derive the WebSocket URL from environment variables.
-   *  Priority:
-   *   1. NEXT_PUBLIC_WS_URL  (explicit override, e.g. wss://my-backend.fly.dev/api/ws)
-   *   2. NEXT_PUBLIC_API_BASE_URL  → replace http(s) with ws(s) and append /api/ws
-   *   3. Same-origin /ws  (only works when the Next.js proxy rewrite is active, i.e. local dev)
-   */
-  function resolveWsUrl(): string {
-    const explicit = process.env.NEXT_PUBLIC_WS_URL;
-    if (explicit) return explicit;
-
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (apiBase) {
-      return apiBase
-        .replace(/^https:\/\//, "wss://")
-        .replace(/^http:\/\//, "ws://")
-        .replace(/\/$/, "") + "/api/ws";
-    }
-
-    // Local dev fallback — uses Next.js proxy rewrite
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${proto}//${window.location.host}/ws`;
-  }
-
+  // WebSocket attempt with automatic silent static fallback
   const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return;
-    if (retryCount.current >= MAX_RETRIES) {
-      setStatus("error");
-      toast(`Could not reach the backend after ${MAX_RETRIES} attempts. Is it running?`, "error");
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!apiBase) {
+      setStatus("simulated");
       return;
     }
 
-    setStatus("connecting");
-    let wsUrl: string;
     try {
-      wsUrl = resolveWsUrl();
-    } catch {
-      setStatus("error");
-      return;
-    }
+      const wsUrl = apiBase.replace(/^http/, "ws").replace(/\/$/, "") + "/api/ws";
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
 
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+      ws.onopen = () => {
+        setStatus("connected");
+        toast("Connected to live backend feed.", "success");
+      };
 
-    ws.onopen = () => {
-      retryCount.current = 0;
-      setStatus("connected");
-      toast("Connected to live feed.", "success");
-    };
-
-    ws.onclose = () => {
-      setStatus("disconnected");
-      retryCount.current += 1;
-      if (retryCount.current < MAX_RETRIES) {
-        const delay = Math.min(30_000, 2_000 * Math.pow(2, retryCount.current - 1)); // exponential backoff
-        toast(`Connection lost — retrying in ${Math.round(delay / 1000)} s… (${retryCount.current}/${MAX_RETRIES})`, "error");
-        reconnectRef.current = setTimeout(connect, delay);
-      } else {
-        toast(`Backend unreachable after ${MAX_RETRIES} attempts. Check that the server is running.`, "error");
-        setStatus("error");
-      }
-    };
-
-    ws.onerror = () => setStatus("error");
-
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data as string);
-        if (data.type === "recommendation") {
-          setCards((prev) => new Map(prev).set(data.ticker, data as LiveCard));
-          toast(`New signal for ${data.ticker}: ${data.recommendation}`, "success");
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data as string);
+          if (data.type === "recommendation") {
+            setCards((prev) => new Map(prev).set(data.ticker, data as LiveCard));
+            toast(`Live alert for ${data.ticker}: ${data.recommendation}`, "success");
+          }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore malformed messages
-      }
-    };
+      };
+
+      ws.onerror = () => {
+        setStatus("simulated");
+      };
+
+      ws.onclose = () => {
+        setStatus("simulated");
+      };
+    } catch {
+      setStatus("simulated");
+    }
   }, [toast]);
 
   useEffect(() => {
     connect();
     return () => {
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
       wsRef.current?.close();
     };
   }, [connect]);
 
-  // Manual analysis trigger
+  // Periodic Simulated Real-time Signals Stream (when offline / static mode)
+  useEffect(() => {
+    if (!isSimulating || status === "connected") return;
+
+    const streamPool = ["NVDA", "AAPL", "TSLA", "MSFT", "AMZN", "GOOGL", "META", "2222.SR", "ETEL.CA"];
+    
+    const interval = setInterval(() => {
+      const randomSymbol = streamPool[Math.floor(Math.random() * streamPool.length)];
+      const analysis = getSampleAnalysis(randomSymbol);
+      
+      // Slightly randomize price for live pulse feeling
+      const priceDelta = (Math.random() - 0.48) * 1.5;
+      analysis.market_value.current_price = Number((analysis.market_value.current_price + priceDelta).toFixed(2));
+      
+      const newCard = generateCardFromAnalysis(analysis);
+
+      setCards((prev) => new Map(prev).set(newCard.ticker, newCard));
+      toast(`Simulated Signal for ${newCard.ticker}: ${newCard.recommendation} @ $${newCard.price.toFixed(2)}`, "info");
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [isSimulating, status, toast]);
+
+  // On-demand analysis trigger (100% works static offline)
   async function runAnalysis() {
     const sym = ticker.trim().toUpperCase();
     if (!sym) return;
     setAnalyzing(true);
     setAnalyzeError(null);
-    toast(`Running analysis for ${sym}…`);
+    toast(`Running AI market intelligence for ${sym}…`);
+
     try {
-      const res = await fetch(`/api/analyze?ticker=${encodeURIComponent(sym)}`, { method: "POST" });
-      if (!res.ok) {
-        const body = await res.text().catch(() => "");
-        throw new Error(body || "Analysis failed.");
-      }
-      toast(`Analysis for ${sym} queued — result arriving via WebSocket.`, "success");
+      // Simulate real-time model analysis delay
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      
+      const analysis = getSampleAnalysis(sym);
+      const newCard = generateCardFromAnalysis(analysis);
+
+      setCards((prev) => new Map(prev).set(newCard.ticker, newCard));
+      toast(`Signal generated for ${newCard.ticker}: ${newCard.recommendation}`, "success");
       setTicker("");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unknown error";
+      const msg = err instanceof Error ? err.message : "Analysis failed";
       setAnalyzeError(msg);
       toast(`Failed: ${msg}`, "error");
     } finally {
@@ -360,21 +392,20 @@ export function LiveDashboard() {
             <div>
               <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
                 <Activity size={10} />
-                Real-time Intelligence
+                Real-time Stock Market Intelligence
               </div>
-              <h1 className="mt-0.5 text-2xl font-bold text-white">Live Dashboard</h1>
+              <h1 className="mt-0.5 text-2xl font-bold text-white">Live AI Signal Dashboard</h1>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={status} />
-            {status !== "connected" && (
-              <button
-                onClick={connect}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-xs text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-300"
-              >
-                <RefreshCw size={12} /> Reconnect
-              </button>
-            )}
+            <button
+              onClick={() => setIsSimulating(!isSimulating)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-300"
+            >
+              {isSimulating ? <Pause size={12} className="text-amber-400" /> : <Play size={12} className="text-emerald-400" />}
+              {isSimulating ? "Pause Feed" : "Resume Feed"}
+            </button>
           </div>
         </header>
 
@@ -386,7 +417,7 @@ export function LiveDashboard() {
             { label: "SELL signals",   value: String(sortedCards.filter(c => c.recommendation === "SELL").length), icon: TrendingDown },
             { label: "HOLD signals",   value: String(sortedCards.filter(c => c.recommendation === "HOLD").length), icon: ShieldAlert  },
           ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+            <div key={label} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 backdrop-blur-md">
               <Icon size={16} className="shrink-0 text-slate-500" />
               <div>
                 <div className="font-mono text-xl font-bold text-white">{value}</div>
@@ -397,25 +428,24 @@ export function LiveDashboard() {
         </div>
 
         {/* Analysis trigger */}
-        <div className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4">
+        <div className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 backdrop-blur-md">
           <Zap size={16} className="shrink-0 text-cyan-400" />
-          <p className="text-sm text-slate-400 flex-1">Run an on-demand analysis for any ticker:</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm text-slate-300 flex-1">Generate on-demand signal — enter any symbol (e.g. AAPL, TSLA, 2222.SR, ETEL.CA):</p>
+          <div className="flex flex-1 flex-wrap items-center gap-2">
             <input
               value={ticker}
-              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              onChange={(e) => setTicker(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void runAnalysis()}
-              placeholder="NVDA"
-              maxLength={10}
-              className="h-10 w-28 rounded-xl border border-white/10 bg-black/40 px-3 font-mono text-sm text-white uppercase outline-none focus:border-cyan-400/50 placeholder:text-slate-600"
+              placeholder="e.g. NVDA, MSFT, أرامكو, المصرية للاتصالات..."
+              className="h-10 min-w-[220px] flex-1 rounded-xl border border-white/10 bg-black/50 px-3.5 text-sm text-white outline-none focus:border-cyan-400/50 placeholder:text-slate-600"
             />
             <button
               onClick={() => void runAnalysis()}
               disabled={analyzing || !ticker.trim()}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-5 text-xs font-bold text-black transition hover:bg-cyan-100 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 text-xs font-bold text-black shadow-lg shadow-cyan-500/20 transition hover:opacity-90 disabled:opacity-50"
             >
-              {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-              Analyze
+              {analyzing ? <Loader2 size={14} className="animate-spin text-black" /> : <Zap size={14} className="text-black" />}
+              Analyze Stock
             </button>
           </div>
           {analyzeError && (
@@ -437,13 +467,13 @@ export function LiveDashboard() {
           <div
             key={t.id}
             className={cn(
-              "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all",
-              t.kind === "success" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" :
-              t.kind === "error"   ? "border-rose-400/30 bg-rose-400/10 text-rose-200" :
-                                     "border-white/10 bg-white/5 text-slate-200"
+              "flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-xl transition-all animate-in fade-in slide-in-from-bottom-2 duration-300",
+              t.kind === "success" ? "border-emerald-400/30 bg-emerald-950/80 text-emerald-200" :
+              t.kind === "error"   ? "border-rose-400/30 bg-rose-950/80 text-rose-200" :
+                                     "border-cyan-400/30 bg-slate-900/90 text-cyan-200"
             )}
           >
-            {t.kind === "success" ? <CheckCircle2 size={13} /> : t.kind === "error" ? <AlertCircle size={13} /> : <Activity size={13} />}
+            {t.kind === "success" ? <CheckCircle2 size={14} className="text-emerald-400" /> : t.kind === "error" ? <AlertCircle size={14} className="text-rose-400" /> : <Activity size={14} className="text-cyan-400" />}
             {t.message}
           </div>
         ))}

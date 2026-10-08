@@ -3,12 +3,13 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BrainCircuit, CandlestickChart, DatabaseZap, FileSearch, GitCompareArrows, Loader2, Network, Radar, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, BrainCircuit, CandlestickChart, DatabaseZap, FileSearch, GitCompareArrows, Loader2, LogIn, LogOut, Network, Radar, ShieldAlert, Sparkles, TrendingUp, User } from "lucide-react";
 import { NeuralGlobe } from "@/features/landing/components/neural-globe";
 import { requestAnalysis, saveAnalysis, saveRecentTicker } from "@/shared/lib/api";
+import { useAuth } from "@/shared/context/AuthContext";
 import { cn } from "@/shared/lib/format";
 
-const logos = ["Bloomberg", "Yahoo Finance", "News API", "SEC", "Nasdaq", "NYSE", "Alpha Vantage", "Reuters"];
+const logos = ["Bloomberg", "Yahoo Finance", "News API", "SEC EDGAR", "Nasdaq", "NYSE", "Tadawul", "EGX"];
 
 const lifecycle = [
   { label: "Ingest", icon: DatabaseZap },
@@ -60,7 +61,7 @@ function MiniDashboard({ variant }: { variant: number }) {
       <div className="rounded-[7px] border border-slate-900/10 bg-slate-950 p-4 text-white">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-rose-400" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" /></div>
-          <div className="font-mono text-[10px] uppercase text-slate-500">market.ai</div>
+          <div className="font-mono text-[10px] uppercase text-slate-500">stockiq</div>
         </div>
         {variant % 2 === 0 ? (
           <div className="space-y-4">
@@ -102,6 +103,7 @@ function FeatureBlock({ feature, index }: { feature: (typeof features)[number]; 
 
 export function StockLanding() {
   const router = useRouter();
+  const { user, isAuthenticated, logout, openAuthModal } = useAuth();
   const [ticker, setTicker] = useState("AAPL");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,24 +134,47 @@ export function StockLanding() {
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_72%_14%,rgba(52,252,255,0.14),transparent_24%),radial-gradient(circle_at_18%_24%,rgba(168,85,247,0.12),transparent_28%)]" />
       <div className="relative mx-auto max-w-[1180px] px-5">
         <header className="flex items-center justify-between py-6 text-sm">
-          <Link href="/" className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em]"><span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(52,252,255,0.9)]" />scale</Link>
+          <Link href="/" className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em]"><span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(52,252,255,0.9)]" />StockIQ</Link>
           <nav className="hidden items-center gap-8 text-xs text-slate-400 md:flex">
-            <a href="#lifecycle" className="hover:text-white">Lifecycle</a>
-            <a href="#features" className="hover:text-white">Signals</a>
-            <Link href="/compare" className="hover:text-white">Compare</Link>
-            <Link href="/dashboard" className="hover:text-white flex items-center gap-1">
+            <a href="#lifecycle" className="hover:text-white transition">Lifecycle</a>
+            <a href="#features" className="hover:text-white transition">Signals</a>
+            <Link href="/compare" className="hover:text-white transition">Compare</Link>
+            <Link href="/dashboard" className="hover:text-white flex items-center gap-1.5 transition">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Live Feed
             </Link>
-            <Link href="/analysis/AAPL" className="hover:text-white">Dashboard</Link>
+            <Link href="/analysis/AAPL" className="hover:text-white transition">Dashboard</Link>
           </nav>
-          <Link href="/compare" className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-cyan-300/70">Explore tools</Link>
+          
+          <div className="flex items-center gap-3">
+            {isAuthenticated && user ? (
+              <div className="flex items-center gap-3">
+                <span className="hidden text-xs font-semibold text-slate-300 md:inline">
+                  {user.full_name || user.email.split("@")[0]}
+                </span>
+                <button
+                  onClick={logout}
+                  className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10 transition"
+                >
+                  <LogOut size={12} /> Logout
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => openAuthModal("login")}
+                className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-500/20 hover:opacity-90 transition"
+              >
+                <LogIn size={13} /> Sign In
+              </button>
+            )}
+            <Link href="/compare" className="hidden rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-cyan-300/70 sm:inline-block">Explore tools</Link>
+          </div>
         </header>
 
         <section className="grid min-h-[720px] items-center gap-10 py-12 md:grid-cols-[1.1fr_0.9fr] md:py-20">
           <div>
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400"><Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis</div>
-            <h1 className="max-w-3xl text-6xl font-light leading-[0.98] tracking-[-0.04em] md:text-8xl"><span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Better Data.</span><br />Scalable AI.</h1>
+            <h1 className="max-w-3xl text-6xl font-light leading-[0.98] tracking-[-0.04em] md:text-8xl"><span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span><br />With AI.</h1>
             <p className="mt-8 max-w-xl text-base leading-7 text-slate-400">Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.</p>
             <form onSubmit={submit} className="mt-9 flex max-w-md gap-2 rounded-full border border-white/10 bg-white/[0.04] p-1.5">
               <input value={ticker} onChange={(event) => setTicker(event.target.value.toUpperCase())} className="min-w-0 flex-1 bg-transparent px-5 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600" placeholder="AAPL" />
