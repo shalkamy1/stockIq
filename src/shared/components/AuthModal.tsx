@@ -55,9 +55,11 @@ export function AuthModal() {
       // Offline / Static Mode fallback: Create local user session
       await new Promise((resolve) => setTimeout(resolve, 300));
       const mockUser = {
-        id: "usr_" + Math.random().toString(36).substring(2, 9),
+        id: Math.floor(Math.random() * 10000) + 1,
         email: email || "analyst@stockiq.ai",
         full_name: fullName || (email ? email.split("@")[0].toUpperCase() : "Institutional Analyst"),
+        is_active: true,
+        created_at: new Date().toISOString(),
       };
       login("static_offline_token_" + Date.now(), mockUser);
       setEmail("");
