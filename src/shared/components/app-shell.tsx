@@ -3,8 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowLeft, GitCompareArrows, LogIn, LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
-import { useTheme } from "@/shared/components/theme-provider";
+import { Activity, ArrowLeft, GitCompareArrows, LogIn, LogOut, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/shared/context/AuthContext";
 import { cn } from "@/shared/lib/format";
 
@@ -16,7 +15,6 @@ const nav = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Hide the global shell header on the landing page since it has its own customized landing header.
@@ -61,28 +59,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
 
-              <div className="h-4 w-px bg-slate-200 dark:bg-white/[0.08] mx-1" />
+              <div className="h-4 w-px bg-white/[0.08] mx-1" />
 
               <HeaderAuthControls />
-
-              <button
-                onClick={toggleTheme}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/[0.04]"
-                aria-label="Toggle theme"
-              >
-                {theme === "dark" ? <Moon size={14} /> : <Sun size={14} />}
-              </button>
             </div>
 
             {/* Mobile Hamburger Toggle Button */}
             <div className="flex items-center gap-2 sm:hidden">
-              <button
-                onClick={toggleTheme}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-400"
-                aria-label="Toggle theme"
-              >
-                {theme === "dark" ? <Moon size={14} /> : <Sun size={14} />}
-              </button>
 
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
