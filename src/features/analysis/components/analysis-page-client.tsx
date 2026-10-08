@@ -14,24 +14,35 @@ export function AnalysisPageClient({ ticker }: { ticker: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function load(force = false) {
+  useEffect(() => {
+    let isMounted = true;
     setLoading(true);
     setError(null);
-    try {
-      const cached = !force ? readAnalysis(normalized) : null;
-      const result = cached || await requestAnalysis({ ticker: normalized });
-      saveAnalysis(result);
-      saveRecentTicker(result.company_overview.ticker);
-      setData(result);
-    } catch (issue) {
-      setError(issue instanceof Error ? issue.message : "Unable to load analysis.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
-  useEffect(() => {
-    void load(false);
+    const cached = readAnalysis(normalized);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      requestAnalysis({ ticker: normalized })
+        .then((result) => {
+          if (!isMounted) return;
+          saveAnalysis(result);
+          saveRecentTicker(result.company_overview.ticker);
+          setData(result);
+        })
+        .catch((issue) => {
+          if (!isMounted) return;
+          setError(issue instanceof Error ? issue.message : "Unable to load analysis.");
+        })
+        .finally(() => {
+          if (isMounted) setLoading(false);
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
   }, [normalized]);
 
   if (loading) return <DashboardSkeleton />;
@@ -45,7 +56,7 @@ export function AnalysisPageClient({ ticker }: { ticker: string }) {
           <p className="mt-3 text-sm leading-6 text-rose-100">{error || "No analysis data was returned for this ticker."}</p>
           <div className="mt-6 flex justify-center gap-3">
             <Link href="/" className="inline-flex items-center gap-2 rounded-card border border-white/10 px-4 py-2 text-sm"><ArrowLeft size={16} />Search</Link>
-            <button onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-card bg-blue-600 px-4 py-2 text-sm"><RefreshCw size={16} />Retry</button>
+            <button onClick={() => { setLoading(true); setError(null); requestAnalysis({ ticker: normalized }).then(setData).catch((err) => setError(err.message)).finally(() => setLoading(false)); }} className="inline-flex items-center gap-2 rounded-card bg-blue-600 px-4 py-2 text-sm"><RefreshCw size={16} />Retry</button>
           </div>
         </div>
       </div>
