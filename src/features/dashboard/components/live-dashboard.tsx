@@ -378,11 +378,11 @@ export function LiveDashboard() {
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_72%_14%,rgba(52,252,255,0.08),transparent_24%),radial-gradient(circle_at_18%_24%,rgba(168,85,247,0.07),transparent_28%)]" />
 
-      <div className="relative mx-auto max-w-[1300px] px-5 pb-20">
+      <div className="relative mx-auto max-w-[1300px] px-4 sm:px-6 pb-20">
 
         {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] py-6">
-          <div className="flex items-center gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] py-4 sm:py-6">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
               className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 text-slate-400 transition hover:border-cyan-400/40 hover:text-cyan-300"
@@ -390,18 +390,18 @@ export function LiveDashboard() {
               <ArrowLeft size={16} />
             </Link>
             <div>
-              <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
                 <Activity size={10} />
-                Real-time Stock Market Intelligence
+                Real-time Intelligence
               </div>
-              <h1 className="mt-0.5 text-2xl font-bold text-white">Live AI Signal Dashboard</h1>
+              <h1 className="mt-0.5 text-xl sm:text-2xl font-bold text-white">Live AI Signal Dashboard</h1>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <StatusBadge status={status} />
             <button
               onClick={() => setIsSimulating(!isSimulating)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-300"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 transition hover:border-cyan-400/40 hover:text-cyan-300"
             >
               {isSimulating ? <Pause size={12} className="text-amber-400" /> : <Play size={12} className="text-emerald-400" />}
               {isSimulating ? "Pause Feed" : "Resume Feed"}
@@ -410,39 +410,41 @@ export function LiveDashboard() {
         </header>
 
         {/* Stats strip */}
-        <div className="my-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="my-5 sm:my-6 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">
           {[
             { label: "Total Signals",  value: String(sortedCards.length),    icon: Sparkles  },
             { label: "BUY signals",    value: String(sortedCards.filter(c => c.recommendation === "BUY").length),  icon: TrendingUp   },
             { label: "SELL signals",   value: String(sortedCards.filter(c => c.recommendation === "SELL").length), icon: TrendingDown },
             { label: "HOLD signals",   value: String(sortedCards.filter(c => c.recommendation === "HOLD").length), icon: ShieldAlert  },
           ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 backdrop-blur-md">
+            <div key={label} className="flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3.5 sm:px-4 py-3 backdrop-blur-md">
               <Icon size={16} className="shrink-0 text-slate-500" />
               <div>
-                <div className="font-mono text-xl font-bold text-white">{value}</div>
-                <div className="text-[11px] text-slate-500">{label}</div>
+                <div className="font-mono text-lg sm:text-xl font-bold text-white">{value}</div>
+                <div className="text-[10px] sm:text-[11px] text-slate-500">{label}</div>
               </div>
             </div>
           ))}
         </div>
 
         {/* Analysis trigger */}
-        <div className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 backdrop-blur-md">
-          <Zap size={16} className="shrink-0 text-cyan-400" />
-          <p className="text-sm text-slate-300 flex-1">Generate on-demand signal — enter any symbol (e.g. AAPL, TSLA, 2222.SR, ETEL.CA):</p>
-          <div className="flex flex-1 flex-wrap items-center gap-2">
+        <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 backdrop-blur-md">
+          <div className="flex items-center gap-2 text-xs text-slate-300">
+            <Zap size={16} className="shrink-0 text-cyan-400" />
+            <span>On-demand signal generator:</span>
+          </div>
+          <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <input
               value={ticker}
               onChange={(e) => setTicker(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void runAnalysis()}
               placeholder="e.g. NVDA, MSFT, أرامكو, المصرية للاتصالات..."
-              className="h-10 min-w-[220px] flex-1 rounded-xl border border-white/10 bg-black/50 px-3.5 text-sm text-white outline-none focus:border-cyan-400/50 placeholder:text-slate-600"
+              className="h-10 min-w-0 w-full flex-1 rounded-xl border border-white/10 bg-black/50 px-3.5 text-sm text-white outline-none focus:border-cyan-400/50 placeholder:text-slate-600"
             />
             <button
               onClick={() => void runAnalysis()}
               disabled={analyzing || !ticker.trim()}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 text-xs font-bold text-black shadow-lg shadow-cyan-500/20 transition hover:opacity-90 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 text-xs font-bold text-black shadow-lg shadow-cyan-500/20 transition hover:opacity-90 disabled:opacity-50"
             >
               {analyzing ? <Loader2 size={14} className="animate-spin text-black" /> : <Zap size={14} className="text-black" />}
               Analyze Stock
@@ -454,7 +456,7 @@ export function LiveDashboard() {
         </div>
 
         {/* Cards grid */}
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {sortedCards.length === 0 ? <EmptyState /> : sortedCards.map((card) => (
             <RecommendationCard key={card.ticker} card={card} />
           ))}

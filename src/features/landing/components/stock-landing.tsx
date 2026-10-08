@@ -107,6 +107,7 @@ export function StockLanding() {
   const [ticker, setTicker] = useState("AAPL");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -132,9 +133,14 @@ export function StockLanding() {
   return (
     <div className="min-h-screen bg-black text-white">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_72%_14%,rgba(52,252,255,0.14),transparent_24%),radial-gradient(circle_at_18%_24%,rgba(168,85,247,0.12),transparent_28%)]" />
-      <div className="relative mx-auto max-w-[1180px] px-5">
-        <header className="flex items-center justify-between py-6 text-sm">
-          <Link href="/" className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em]"><span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(52,252,255,0.9)]" />StockIQ</Link>
+      <div className="relative mx-auto max-w-[1180px] px-4 sm:px-6">
+        
+        {/* Header */}
+        <header className="relative z-40 flex items-center justify-between py-6 text-sm">
+          <Link href="/" className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em]">
+            <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(52,252,255,0.9)]" />StockIQ
+          </Link>
+          
           <nav className="hidden items-center gap-8 text-xs text-slate-400 md:flex">
             <a href="#lifecycle" className="hover:text-white transition">Lifecycle</a>
             <a href="#features" className="hover:text-white transition">Signals</a>
@@ -146,10 +152,10 @@ export function StockLanding() {
             <Link href="/analysis/AAPL" className="hover:text-white transition">Dashboard</Link>
           </nav>
           
-          <div className="flex items-center gap-3">
+          <div className="hidden items-center gap-3 md:flex">
             {isAuthenticated && user ? (
               <div className="flex items-center gap-3">
-                <span className="hidden text-xs font-semibold text-slate-300 md:inline">
+                <span className="text-xs font-semibold text-slate-300">
                   {user.full_name || user.email.split("@")[0]}
                 </span>
                 <button
@@ -167,47 +173,128 @@ export function StockLanding() {
                 <LogIn size={13} /> Sign In
               </button>
             )}
-            <Link href="/compare" className="hidden rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-cyan-300/70 sm:inline-block">Explore tools</Link>
+            <Link href="/compare" className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-cyan-300/70">Explore tools</Link>
           </div>
+
+          {/* Mobile Menu Toggle */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-slate-300 md:hidden"
+            aria-label="Toggle mobile menu"
+          >
+            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+
+          {/* Mobile Overlay */}
+          {mobileMenuOpen && (
+            <div className="absolute left-0 right-0 top-16 z-50 rounded-2xl border border-white/10 bg-slate-950/95 p-5 shadow-2xl backdrop-blur-xl md:hidden animate-in slide-in-from-top-2 duration-200">
+              <nav className="flex flex-col gap-3 font-mono text-xs uppercase tracking-wider text-slate-300">
+                <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-xl bg-white/[0.05] p-3 text-cyan-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Live AI Signals
+                </Link>
+                <Link href="/compare" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-white/[0.03] p-3">
+                  Compare Stocks
+                </Link>
+                <Link href="/analysis/AAPL" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-white/[0.03] p-3">
+                  Sample Dashboard (AAPL)
+                </Link>
+                <a href="#lifecycle" onClick={() => setMobileMenuOpen(false)} className="p-3">
+                  Lifecycle
+                </a>
+                <a href="#features" onClick={() => setMobileMenuOpen(false)} className="p-3">
+                  Signals
+                </a>
+
+                <div className="my-1 h-px bg-white/10" />
+
+                {isAuthenticated && user ? (
+                  <div className="flex flex-col gap-2 pt-2">
+                    <span className="text-xs text-slate-400 px-1">{user.email}</span>
+                    <button
+                      onClick={() => {
+                        logout();
+                        setMobileMenuOpen(false);
+                      }}
+                      className="flex items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-400/10 py-2.5 text-xs text-rose-300"
+                    >
+                      <LogOut size={14} /> Logout
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      openAuthModal("login");
+                      setMobileMenuOpen(false);
+                    }}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30"
+                  >
+                    <LogIn size={14} /> Sign In
+                  </button>
+                )}
+              </nav>
+            </div>
+          )}
         </header>
 
-        <section className="grid min-h-[720px] items-center gap-10 py-12 md:grid-cols-[1.1fr_0.9fr] md:py-20">
+        {/* Hero */}
+        <section className="grid items-center gap-10 py-8 sm:py-12 md:grid-cols-[1.1fr_0.9fr] md:py-20">
           <div>
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400"><Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis</div>
-            <h1 className="max-w-3xl text-6xl font-light leading-[0.98] tracking-[-0.04em] md:text-8xl"><span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span><br />With AI.</h1>
-            <p className="mt-8 max-w-xl text-base leading-7 text-slate-400">Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.</p>
-            <form onSubmit={submit} className="mt-9 flex max-w-md gap-2 rounded-full border border-white/10 bg-white/[0.04] p-1.5">
-              <input value={ticker} onChange={(event) => setTicker(event.target.value.toUpperCase())} className="min-w-0 flex-1 bg-transparent px-5 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600" placeholder="AAPL" />
-              <button disabled={loading} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm text-black transition hover:bg-cyan-100 disabled:opacity-60">{loading ? <Loader2 className="animate-spin" size={16} /> : null}Analyze</button>
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400 sm:mb-7">
+              <Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis
+            </div>
+            <h1 className="max-w-3xl text-4xl font-light leading-[1.05] tracking-[-0.04em] sm:text-6xl md:text-8xl">
+              <span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span>
+              <br />With AI.
+            </h1>
+            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:mt-8 sm:text-base">
+              Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.
+            </p>
+            <form onSubmit={submit} className="mt-7 flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 sm:mt-9 sm:flex-row sm:rounded-full">
+              <input
+                value={ticker}
+                onChange={(event) => setTicker(event.target.value.toUpperCase())}
+                className="h-11 min-w-0 flex-1 bg-transparent px-4 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600 sm:px-5"
+                placeholder="AAPL, TSLA, NVDA..."
+              />
+              <button
+                disabled={loading}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-black transition hover:bg-cyan-100 disabled:opacity-60 sm:rounded-full"
+              >
+                {loading ? <Loader2 className="animate-spin" size={16} /> : null}
+                Analyze Stock
+              </button>
             </form>
             {error ? <div className="mt-4 text-sm text-rose-300">{error}</div> : null}
           </div>
-          <div className="relative h-[420px] md:h-[560px]">
+          <div className="relative h-[320px] sm:h-[420px] md:h-[560px]">
             <div className="absolute inset-0 rounded-full bg-cyan-300/10 blur-3xl" />
             <NeuralGlobe />
           </div>
         </section>
 
-        <section className="border-y border-white/10 py-8">
-          <div className="grid grid-cols-2 gap-6 text-center font-mono text-[11px] uppercase tracking-[0.16em] text-slate-600 md:grid-cols-4 lg:grid-cols-8">
+        {/* Logos */}
+        <section className="border-y border-white/10 py-6 sm:py-8">
+          <div className="grid grid-cols-2 gap-4 text-center font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500 sm:grid-cols-4 lg:grid-cols-8">
             {logos.map((logo) => <div key={logo} className="transition hover:text-slate-300">{logo}</div>)}
           </div>
         </section>
 
-        <section id="lifecycle" className="py-20">
-          <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-600">ML development</div>
-          <h2 className="mt-4 text-4xl font-light tracking-[-0.03em] text-white md:text-5xl">Market-centric intelligence lifecycle</h2>
-          <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-400">From raw market feeds to risk-aware decision surfaces, every stage is designed to reduce analyst drag and expose the signals that matter.</p>
-          <div className="mt-10 rounded-[8px] border border-white/10 px-4 py-9">
-            <div className="grid gap-3 md:grid-cols-6">
+        {/* Lifecycle */}
+        <section id="lifecycle" className="py-12 sm:py-20">
+          <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">ML development</div>
+          <h2 className="mt-3 text-3xl font-light tracking-[-0.03em] text-white sm:text-4xl md:text-5xl">Market-centric intelligence lifecycle</h2>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">From raw market feeds to risk-aware decision surfaces, every stage is designed to reduce analyst drag and expose the signals that matter.</p>
+          <div className="mt-8 rounded-[8px] border border-white/10 p-3 sm:mt-10 sm:p-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
               {lifecycle.map((item, index) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.label} className="group relative min-h-36 skew-x-[-10deg] rounded-[6px] border border-white/10 bg-white/[0.04] p-4 transition hover:border-cyan-300/50 hover:bg-cyan-300/10">
-                    <div className="skew-x-[10deg]">
+                  <div key={item.label} className="group relative min-h-32 sm:skew-x-[-10deg] rounded-xl border border-white/10 bg-white/[0.04] p-4 transition hover:border-cyan-300/50 hover:bg-cyan-300/10">
+                    <div className="sm:skew-x-[10deg]">
                       <div className="text-xs text-slate-500">0{index + 1}</div>
-                      <Icon className="mt-8 text-cyan-200" size={34} />
-                      <div className="mt-5 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-300">{item.label}</div>
+                      <Icon className="mt-4 text-cyan-200 sm:mt-6" size={30} />
+                      <div className="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-300">{item.label}</div>
                     </div>
                   </div>
                 );
@@ -220,15 +307,23 @@ export function StockLanding() {
           {features.map((feature, index) => <FeatureBlock key={feature.title} feature={feature} index={index} />)}
         </div>
 
-        <section className="my-16 rounded-[8px] border border-white/10 bg-[#171717] p-8 md:p-12">
-          <div className="grid items-center gap-8 md:grid-cols-[1fr_420px]">
+        {/* Call to action */}
+        <section className="my-12 rounded-2xl border border-white/10 bg-[#171717] p-6 sm:my-16 sm:p-12">
+          <div className="grid items-center gap-6 sm:gap-8 md:grid-cols-[1fr_420px]">
             <div>
               <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">Investor workflow</div>
-              <h2 className="mt-3 max-w-xl text-4xl font-light tracking-[-0.03em] text-white">Interested in AI risk intelligence for your market desk?</h2>
+              <h2 className="mt-2 text-2xl font-light tracking-[-0.03em] text-white sm:text-4xl">Interested in AI risk intelligence for your market desk?</h2>
             </div>
-            <form onSubmit={submit} className="flex gap-2 rounded-full border border-white/10 bg-black/40 p-1.5">
-              <input value={ticker} onChange={(event) => setTicker(event.target.value.toUpperCase())} className="min-w-0 flex-1 bg-transparent px-5 font-mono text-sm uppercase text-white outline-none" />
-              <button disabled={loading} className="rounded-full bg-white px-5 py-3 text-sm text-black">Start analysis</button>
+            <form onSubmit={submit} className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/40 p-2 sm:flex-row sm:rounded-full">
+              <input
+                value={ticker}
+                onChange={(event) => setTicker(event.target.value.toUpperCase())}
+                className="h-11 min-w-0 flex-1 bg-transparent px-4 font-mono text-sm uppercase text-white outline-none"
+                placeholder="Enter Ticker..."
+              />
+              <button disabled={loading} className="h-11 rounded-xl bg-white px-6 text-sm font-bold text-black sm:rounded-full">
+                Start analysis
+              </button>
             </form>
           </div>
         </section>
