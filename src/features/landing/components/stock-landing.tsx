@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BrainCircuit, CandlestickChart, DatabaseZap, FileSearch, GitCompareArrows, Loader2, LogIn, LogOut, Network, Radar, ShieldAlert, Sparkles, TrendingUp, User } from "lucide-react";
+import { ArrowRight, BrainCircuit, CandlestickChart, DatabaseZap, FileSearch, GitCompareArrows, Loader2, LogIn, LogOut, Menu, Network, Radar, ShieldAlert, Sparkles, TrendingUp, X } from "lucide-react";
 import { NeuralGlobe } from "@/features/landing/components/neural-globe";
 import { requestAnalysis, saveAnalysis, saveRecentTicker } from "@/shared/lib/api";
 import { useAuth } from "@/shared/context/AuthContext";
@@ -96,7 +96,11 @@ function FeatureBlock({ feature, index }: { feature: (typeof features)[number]; 
 
   return (
     <section className="grid items-center gap-10 py-12 md:grid-cols-2 md:py-20">
-      {feature.align === "left" ? <>{copy}{visual}</> : <>{visual}{copy}</>}
+      {/* On mobile always show copy first, then visual */}
+      <div className="md:hidden flex flex-col gap-8">{copy}{visual}</div>
+      <div className="hidden md:contents">
+        {feature.align === "left" ? <>{copy}{visual}</> : <>{visual}{copy}</>}
+      </div>
     </section>
   );
 }
@@ -238,38 +242,78 @@ export function StockLanding() {
         </header>
 
         {/* Hero */}
-        <section className="grid items-center gap-10 py-8 sm:py-12 md:grid-cols-[1.1fr_0.9fr] md:py-20">
-          <div>
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400 sm:mb-7">
-              <Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis
+        <section className="py-8 sm:py-12 md:py-20">
+          {/* Mobile: stacked layout with globe below */}
+          <div className="flex flex-col gap-8 md:hidden">
+            <div>
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400">
+                <Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis
+              </div>
+              <h1 className="text-4xl font-light leading-[1.05] tracking-[-0.04em] sm:text-5xl">
+                <span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span>
+                <br />With AI.
+              </h1>
+              <p className="mt-5 text-sm leading-7 text-slate-400">
+                Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.
+              </p>
+              <form onSubmit={submit} className="mt-7 flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2">
+                <input
+                  value={ticker}
+                  onChange={(event) => setTicker(event.target.value.toUpperCase())}
+                  className="h-11 min-w-0 flex-1 bg-transparent px-4 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600"
+                  placeholder="AAPL, TSLA, NVDA..."
+                />
+                <button
+                  disabled={loading}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-black transition hover:bg-cyan-100 disabled:opacity-60"
+                >
+                  {loading ? <Loader2 className="animate-spin" size={16} /> : null}
+                  Analyze Stock
+                </button>
+              </form>
+              {error ? <div className="mt-4 text-sm text-rose-300">{error}</div> : null}
             </div>
-            <h1 className="max-w-3xl text-4xl font-light leading-[1.05] tracking-[-0.04em] sm:text-6xl md:text-8xl">
-              <span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span>
-              <br />With AI.
-            </h1>
-            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:mt-8 sm:text-base">
-              Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.
-            </p>
-            <form onSubmit={submit} className="mt-7 flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 sm:mt-9 sm:flex-row sm:rounded-full">
-              <input
-                value={ticker}
-                onChange={(event) => setTicker(event.target.value.toUpperCase())}
-                className="h-11 min-w-0 flex-1 bg-transparent px-4 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600 sm:px-5"
-                placeholder="AAPL, TSLA, NVDA..."
-              />
-              <button
-                disabled={loading}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-black transition hover:bg-cyan-100 disabled:opacity-60 sm:rounded-full"
-              >
-                {loading ? <Loader2 className="animate-spin" size={16} /> : null}
-                Analyze Stock
-              </button>
-            </form>
-            {error ? <div className="mt-4 text-sm text-rose-300">{error}</div> : null}
+            {/* Globe on mobile — fixed explicit size so Three.js can measure it */}
+            <div className="relative mx-auto h-[280px] w-[280px] xs:h-[320px] xs:w-[320px]">
+              <div className="absolute inset-0 rounded-full bg-cyan-300/10 blur-3xl" />
+              <NeuralGlobe />
+            </div>
           </div>
-          <div className="relative h-[320px] sm:h-[420px] md:h-[560px]">
-            <div className="absolute inset-0 rounded-full bg-cyan-300/10 blur-3xl" />
-            <NeuralGlobe />
+
+          {/* Desktop: side-by-side */}
+          <div className="hidden md:grid md:grid-cols-[1.1fr_0.9fr] md:items-center md:gap-10">
+            <div>
+              <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400">
+                <Sparkles size={14} className="text-cyan-300" /> Terminal-grade AI equity analysis
+              </div>
+              <h1 className="max-w-3xl text-6xl font-light leading-[1.05] tracking-[-0.04em] lg:text-8xl">
+                <span className="bg-gradient-to-r from-fuchsia-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">Valuation easy.</span>
+                <br />With AI.
+              </h1>
+              <p className="mt-8 max-w-xl text-base leading-7 text-slate-400">
+                Detect risk, explain market structure, and turn fundamentals, technicals, sentiment, and anomaly signals into a single investor-ready workflow.
+              </p>
+              <form onSubmit={submit} className="mt-9 flex gap-2 rounded-full border border-white/10 bg-white/[0.04] p-2">
+                <input
+                  value={ticker}
+                  onChange={(event) => setTicker(event.target.value.toUpperCase())}
+                  className="h-11 min-w-0 flex-1 bg-transparent px-5 font-mono text-sm uppercase text-white outline-none placeholder:text-slate-600"
+                  placeholder="AAPL, TSLA, NVDA..."
+                />
+                <button
+                  disabled={loading}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-black transition hover:bg-cyan-100 disabled:opacity-60"
+                >
+                  {loading ? <Loader2 className="animate-spin" size={16} /> : null}
+                  Analyze Stock
+                </button>
+              </form>
+              {error ? <div className="mt-4 text-sm text-rose-300">{error}</div> : null}
+            </div>
+            <div className="relative h-[420px] lg:h-[560px]">
+              <div className="absolute inset-0 rounded-full bg-cyan-300/10 blur-3xl" />
+              <NeuralGlobe />
+            </div>
           </div>
         </section>
 

@@ -92,8 +92,10 @@ export function NeuralGlobe() {
 
         function resize() {
           if (!mount) return;
-          const width = mount.clientWidth || 360;
-          const height = mount.clientHeight || 360;
+          // getBoundingClientRect gives the real painted size on all devices
+          const rect = mount.getBoundingClientRect();
+          const width = Math.max(rect.width || mount.offsetWidth || 280, 1);
+          const height = Math.max(rect.height || mount.offsetHeight || 280, 1);
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
           renderer.setSize(width, height, false);
@@ -109,12 +111,19 @@ export function NeuralGlobe() {
           renderer.render(scene, camera);
         }
 
-        resize();
-        animate();
-        window.addEventListener("resize", resize);
+        // Defer one animation frame so the browser finishes layout (critical on mobile)
+        requestAnimationFrame(() => {
+          if (disposed) return;
+          resize();
+          animate();
+        });
+
+        // ResizeObserver handles orientation change, panel opens, font load, etc.
+        const ro = new ResizeObserver(() => resize());
+        ro.observe(mount);
 
         cleanup = () => {
-          window.removeEventListener("resize", resize);
+          ro.disconnect();
           window.cancelAnimationFrame(frame);
           geometry.dispose();
           ring.geometry.dispose();
